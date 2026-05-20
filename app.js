@@ -36,6 +36,39 @@ const rewards = [
   { id: "truck", name: "荧光垃圾车皮肤", desc: "让垃圾走得更有排面。", cost: 36 },
   { id: "shredder", name: "高速碎纸机皮肤", desc: "销毁怒气时更像在处理大案。", cost: 48 }
 ];
+const peekCost = 6;
+const mockFriends = [
+  {
+    id: "friend_momo",
+    name: "摸鱼搭子",
+    vibe: "职场垃圾偏多",
+    pile: [
+      { mood: "炸药包", rage: 82, tag: "甩锅大王", topic: "职场锅具展", summary: "某位气人精在某个工作场景里，把一口锅精准投递给了垃圾主人。关键词：已读不回、甩锅、血压上升。" },
+      { mood: "碎碎念", rage: 36, tag: "会议刺客", topic: "会议精神损耗", summary: "一场本来可以三句话结束的沟通，被扩写成了大型精神体能测试。" },
+      { mood: "委屈罐头", rage: 61, tag: "无效领导", topic: "努力但无人在意", summary: "垃圾主人明明认真处理了很多事，结果被一句轻飘飘的话打包成了空气。" }
+    ]
+  },
+  {
+    id: "friend_boba",
+    name: "奶茶判官",
+    vibe: "生活小破事专家",
+    pile: [
+      { mood: "碎碎念", rage: 29, tag: "奶茶翻车", topic: "糖分诈骗现场", summary: "某杯饮品在甜度管理上非常叛逆，成功让垃圾主人开始怀疑菜单。" },
+      { mood: "炸药包", rage: 74, tag: "阴阳怪气", topic: "人类迷惑行为", summary: "某位不具名选手用几句轻飘飘的话完成了一次精准添堵。" },
+      { mood: "委屈罐头", rage: 47, tag: "已读乱回", topic: "消息沟通塌方", summary: "垃圾主人发出的认真表达，被对方用非常随机的方式接住了，接得很歪。" }
+    ]
+  },
+  {
+    id: "friend_spark",
+    name: "火花同学",
+    vibe: "情绪烟花库存充足",
+    pile: [
+      { mood: "炸药包", rage: 91, tag: "画饼大师", topic: "饼类食品安全", summary: "某个承诺被画得香气扑鼻，但落地时连包装袋都没看见。" },
+      { mood: "碎碎念", rage: 33, tag: "流程黑洞", topic: "表格宇宙漂流", summary: "垃圾主人只是想办一件小事，却误入了一串看不到出口的流程。" },
+      { mood: "委屈罐头", rage: 58, tag: "杠精本精", topic: "表达被拆台", summary: "一句正常分享被某位选手现场拆成八段，垃圾主人选择把烦躁封罐。" }
+    ]
+  }
+];
 
 const storageKey = "dump-trash-app-state-v1";
 const defaultState = {
@@ -46,7 +79,12 @@ const defaultState = {
   recycle: [],
   rewards: [],
   lastDump: "",
-  soundEnabled: true
+  soundEnabled: true,
+  privacySettings: {
+    allowSanitizedPeek: false
+  },
+  viewOrders: [],
+  pointsLedger: []
 };
 
 let state = loadState();
@@ -77,13 +115,28 @@ const els = {
   rank: $("#rank"),
   saveBtn: $("#saveBtn"),
   soundBtn: $("#soundBtn"),
+  allowPeekToggle: $("#allowPeekToggle"),
+  friendSelect: $("#friendSelect"),
+  peekBtn: $("#peekBtn"),
+  socialResult: $("#socialResult"),
+  socialLedger: $("#socialLedger"),
   tagDialog: $("#tagDialog"),
   tagOptions: $("#tagOptions")
 };
 
 function loadState() {
   try {
-    return { ...defaultState, ...JSON.parse(localStorage.getItem(storageKey)) };
+    const saved = JSON.parse(localStorage.getItem(storageKey)) || {};
+    return {
+      ...defaultState,
+      ...saved,
+      privacySettings: {
+        ...defaultState.privacySettings,
+        ...(saved?.privacySettings || {})
+      },
+      viewOrders: saved?.viewOrders || [],
+      pointsLedger: saved?.pointsLedger || []
+    };
   } catch {
     return { ...defaultState };
   }
@@ -129,6 +182,15 @@ function updatePoints() {
 
 function cleanText(text) {
   return text.trim().replace(/\s+/g, " ");
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 function getAudioContext() {
@@ -252,6 +314,13 @@ function dump(mode, method = "dump") {
   };
 
   state.points += entry.points;
+  state.pointsLedger.unshift({
+    id: crypto.randomUUID(),
+    type: "earn_dump",
+    amount: entry.points,
+    note: `${modeLabel(mode)}倾倒奖励`,
+    date: entry.date
+  });
   state.logs.unshift(entry);
   state.lastDump = entry.id;
   lastEntry = entry;
@@ -429,10 +498,142 @@ function renderRecycle() {
   state.recycle.slice(0, 5).forEach((item) => {
     const node = document.createElement("div");
     node.className = "recycle-item";
-    node.innerHTML = `<button class="delete-note" type="button" title="删除">×</button><strong>${item.note}</strong><span>${item.text}</span>`;
+    node.innerHTML = `<button class="delete-note" type="button" title="删除">×</button><strong>${escapeHtml(item.note)}</strong><span>${escapeHtml(item.text)}</span>`;
     node.querySelector("button").addEventListener("click", () => deleteRecycle(item.id));
     els.recycleList.appendChild(node);
   });
+}
+
+function renderFriends() {
+  els.friendSelect.replaceChildren();
+  mockFriends.forEach((friend) => {
+    const option = document.createElement("option");
+    option.value = friend.id;
+    option.textContent = `${friend.name} · ${friend.vibe}`;
+    els.friendSelect.appendChild(option);
+  });
+}
+
+function maskSensitiveText(text) {
+  return cleanText(text)
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "某个邮箱")
+    .replace(/1[3-9]\d{9}/g, "某个手机号")
+    .replace(/[A-Za-z][A-Za-z0-9_-]{5,}/g, "某个账号")
+    .replace(/[\u4e00-\u9fa5]{2,3}(?=(今天|昨天|又|在|把|说|给|跟|和|是|：|:))/g, "某位朋友")
+    .replace(/(公司|学校|小区|医院|办公室|部门|项目组|群里)/g, "某个地方");
+}
+
+function sanitizeOwnEntry(entry) {
+  const tag = entry.tag || randomItem(tags);
+  const masked = maskSensitiveText(entry.text);
+  const short = masked.length > 34 ? `${masked.slice(0, 34)}...` : masked;
+  const templates = {
+    bomb: `一袋${tag}味的高压垃圾：${short}。原文已打码，只保留血压曲线。`,
+    can: `一罐不具名委屈：${short}。细节已密封，朋友只能看到情绪轮廓。`,
+    bubble: `一串日常小破事泡泡：${short}。具体人和地点已被垃圾车拉走。`
+  };
+  return {
+    mood: modeLabel(entry.mode),
+    rage: Math.min(99, 28 + entry.points * 9),
+    tag,
+    topic: entry.mode === "bomb" ? "火气样本" : entry.mode === "can" ? "委屈切片" : "碎碎念泡泡",
+    summary: templates[entry.mode] || templates.bubble
+  };
+}
+
+function renderSocial() {
+  els.allowPeekToggle.checked = state.privacySettings.allowSanitizedPeek;
+  els.peekBtn.textContent = `${peekCost} 分偷翻`;
+  els.peekBtn.disabled = state.points < peekCost;
+
+  const visibleCount = state.privacySettings.allowSanitizedPeek ? state.logs.length : 0;
+  const lastOrder = state.viewOrders[0];
+  if (!lastOrder) {
+    els.socialResult.innerHTML = `
+      <div class="peek-empty">
+        <strong>还没翻过朋友垃圾堆</strong>
+        <span>选个朋友，花 ${peekCost} 分随机翻一袋脱敏垃圾。你的原文也默认不会被别人看见。</span>
+      </div>
+    `;
+  } else {
+    els.socialResult.innerHTML = renderPeekCard(lastOrder);
+  }
+
+  const recentLedger = state.pointsLedger.filter((item) => item.type.startsWith("peek")).slice(0, 3);
+  const ledgerRows = recentLedger.length
+    ? recentLedger.map((item) => `<div><strong>${item.amount > 0 ? "+" : ""}${item.amount} 分</strong><span>${escapeHtml(item.note)}</span></div>`).join("")
+    : `<div><strong>可被翻垃圾：${visibleCount} 袋</strong><span>${state.privacySettings.allowSanitizedPeek ? "好友未来只能看到脱敏摘要。" : "当前关闭，别人翻不到你的垃圾。"}</span></div>`;
+  els.socialLedger.innerHTML = ledgerRows;
+}
+
+function renderPeekCard(order) {
+  const trash = order.trash;
+  return `
+    <article class="peek-card">
+      <div class="peek-card-top">
+        <span>${escapeHtml(order.friendName)}</span>
+        <strong>怒气值 ${trash.rage}</strong>
+      </div>
+      <h4>你翻到一袋${escapeHtml(trash.topic)}</h4>
+      <p>${escapeHtml(trash.summary)}</p>
+      <div class="peek-tags">
+        <span>${escapeHtml(trash.mood)}</span>
+        <span>${escapeHtml(trash.tag)}</span>
+        <span>已脱敏</span>
+      </div>
+    </article>
+  `;
+}
+
+function spendPoints(amount, note) {
+  state.points -= amount;
+  state.pointsLedger.unshift({
+    id: crypto.randomUUID(),
+    type: "peek_spend",
+    amount: -amount,
+    note,
+    date: new Date().toISOString()
+  });
+}
+
+function peekFriendTrash() {
+  if (state.points < peekCost) {
+    showToast("积分不够，先去倒点垃圾攒一攒。");
+    return;
+  }
+  const friend = mockFriends.find((item) => item.id === els.friendSelect.value) || mockFriends[0];
+  const trash = randomItem(friend.pile);
+  spendPoints(peekCost, `偷偷翻看了${friend.name}的脱敏垃圾`);
+  const order = {
+    id: crypto.randomUUID(),
+    friendId: friend.id,
+    friendName: friend.name,
+    cost: peekCost,
+    trash,
+    date: new Date().toISOString()
+  };
+  state.viewOrders.unshift(order);
+  saveState();
+  playBubbleSound();
+  renderAll();
+  showToast("翻到了，放心，只有脱敏版。");
+}
+
+function toggleAllowPeek() {
+  state.privacySettings.allowSanitizedPeek = els.allowPeekToggle.checked;
+  if (state.privacySettings.allowSanitizedPeek && state.logs.length) {
+    const latestSanitized = sanitizeOwnEntry(state.logs[0]);
+    state.pointsLedger.unshift({
+      id: crypto.randomUUID(),
+      type: "peek_privacy",
+      amount: 0,
+      note: `已开放脱敏池，例如：${latestSanitized.tag}`,
+      date: new Date().toISOString()
+    });
+  }
+  saveState();
+  renderSocial();
+  showToast(state.privacySettings.allowSanitizedPeek ? "已开放脱敏垃圾池，原文不出门。" : "已关门，朋友暂时翻不到。");
 }
 
 function renderReport() {
@@ -470,6 +671,7 @@ function renderAll() {
   renderRewards();
   renderRecycle();
   renderReport();
+  renderSocial();
 }
 
 function modeLabel(mode) {
@@ -502,9 +704,12 @@ els.clearBtn.addEventListener("click", () => {
 });
 els.saveBtn.addEventListener("click", saveLastToRecycle);
 els.soundBtn.addEventListener("click", toggleSound);
+els.peekBtn.addEventListener("click", peekFriendTrash);
+els.allowPeekToggle.addEventListener("change", toggleAllowPeek);
 els.trashInput.addEventListener("input", updateCharCount);
 
 setMode(state.mode);
 updateSoundButton();
+renderFriends();
 renderAll();
 updateCharCount();
