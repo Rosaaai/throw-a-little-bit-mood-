@@ -16,4 +16,4 @@
 
 ## 部署
 
-这是纯静态项目，可直接部署到 GitHub Pages。仓库开启 Pages 后，将来源设置为 `main` 分支根目录即可。
+这是纯静态项目，可直接部署到 GitHub Pages。仓库开启 Pages 后，将来源设置为 `Deploy from a branch`，分支选择 `main`，目录选择 `/root` 即可。
