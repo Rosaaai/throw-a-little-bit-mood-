@@ -2,6 +2,8 @@
 
 一个轻松搞笑的情绪宣泄类静态 Web App。核心玩法是把愤怒、委屈和日常吐槽“倒掉”，通过动画、音效、积分、回收站和月度报告获得解压感。
 
+在线打开：[https://rosaaai.github.io/throw-a-little-bit-mood-/](https://rosaaai.github.io/throw-a-little-bit-mood-/)
+
 ## 功能
 
 - 炸药包：高强度愤怒吐槽，爆破动画和炸弹音效。
@@ -9,13 +11,17 @@
 - 碎碎念广场：日常小吐槽气泡飘走，带气泡音效。
 - 碎纸机模式：销毁怒气文本，带碎纸机音效。
 - 倒垃圾积分、虚拟奖励、私密回收站、本月垃圾报告。
+- 积分商店会真正生效：臭鸡蛋爆破、输入嘴替喇叭、荧光垃圾车、高速碎纸机。
+- 连续倒垃圾天数、最近三条摘要、本机记录导出 / 清空。
 - 偷偷翻看朋友垃圾堆嘻嘻：使用积分查看朋友的脱敏垃圾卡片，并保留查看流水。
 - 隐私开关：默认关闭好友查看；开启后也只允许查看脱敏摘要，不展示原文。
 
 ## 本地打开
 
-直接用浏览器打开 `index.html` 即可。
+直接用浏览器打开 `index.html` 即可。输入时可用 `Ctrl` / `⌘` + `Enter` 直接倾倒。
 
 ## 部署
 
-这是纯静态项目，可直接部署到 GitHub Pages。仓库开启 Pages 后，将来源设置为 `Deploy from a branch`，分支选择 `main`，目录选择 `/root` 即可。
+这是纯静态项目，可直接部署到 GitHub Pages。仓库开启 Pages 后，将来源设置为 `Deploy from a branch`，分支选择 `main`，目录选择 `/`（站点根目录）即可。
+
+单文件版本见 `share.html`。更新页面后运行 `python3 generate_share.py`，会同步生成 `share.html` 和 `share-link.txt`。

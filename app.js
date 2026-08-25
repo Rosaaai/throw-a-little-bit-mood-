@@ -5,6 +5,7 @@ const modes = {
     inputTitle: "今天谁又在挑战你的血压？",
     inputHint: "放心写，写完就炸，不留脸面。",
     placeholder: "把今天的火气倒这儿，比如：那个甩锅大王又把锅精准投递到我桌上。",
+    dumpLabel: "炸掉它",
     points: 5,
     feedback: ["爽，火气已拆迁。", "解气，今日怒气就地爆破。", "终于倒完了，这口气先不欠着。"]
   },
@@ -14,6 +15,7 @@ const modes = {
     inputTitle: "哪里有点委屈？倒进罐头就行。",
     inputHint: "不用写得好，写出来就算它下班。",
     placeholder: "比如：明明已经很努力了，结果还是被一句话整破防。",
+    dumpLabel: "封进罐",
     points: 3,
     feedback: ["委屈已密封，不准再偷偷加戏。", "罐头已收走，下次难过再倒。", "这罐先沉底，今天别让它冒泡。"]
   },
@@ -23,6 +25,7 @@ const modes = {
     inputTitle: "今天有什么小破事？",
     inputHint: "随便念，念完它就飘走。",
     placeholder: "比如：奶茶少放糖还齁甜，离谱得很稳定。",
+    dumpLabel: "放飞它",
     points: 1,
     feedback: ["小破事已飘走，别回头看。", "吐槽已放飞，剩下交给空气。", "这事不大，但它确实欠吐槽。"]
   }
@@ -30,6 +33,13 @@ const modes = {
 
 const tags = ["甩锅大王", "画饼大师", "杠精本精", "无效领导", "已读乱回", "阴阳怪气", "会议刺客", "流程黑洞"];
 const topics = ["打工人的倒霉日常", "奶茶翻车现场", "地铁极限求生", "人类迷惑行为", "周一精神损耗", "生活小型塌方"];
+const hornLines = [
+  "嘴替已就位：倒，别忍。",
+  "这事确实欠收拾。",
+  "先倒为敬，回头再做人。",
+  "血压曲线正在上升，建议立刻倒掉。",
+  "说得对，桶比领导懂事。"
+];
 const rewards = [
   { id: "egg", name: "臭鸡蛋投掷特效", desc: "炸药包里多砸两下，主打一个虚拟但痛快。", cost: 18 },
   { id: "horn", name: "吐槽喇叭", desc: "输入时随机播放嘴替音效文案。", cost: 25 },
@@ -90,11 +100,13 @@ const defaultState = {
 let state = loadState();
 let lastEntry = null;
 let audioContext = null;
+let hornTimer = 0;
 
 const $ = (selector) => document.querySelector(selector);
 const els = {
   points: $("#points"),
   streakText: $("#streakText"),
+  streakDays: $("#streakDays"),
   modeEyebrow: $("#modeEyebrow"),
   modeTitle: $("#modeTitle"),
   inputTitle: $("#inputTitle"),
@@ -113,6 +125,7 @@ const els = {
   reportSummary: $("#reportSummary"),
   bars: $("#bars"),
   rank: $("#rank"),
+  recentDumps: $("#recentDumps"),
   saveBtn: $("#saveBtn"),
   soundBtn: $("#soundBtn"),
   allowPeekToggle: $("#allowPeekToggle"),
@@ -121,29 +134,93 @@ const els = {
   socialResult: $("#socialResult"),
   socialLedger: $("#socialLedger"),
   tagDialog: $("#tagDialog"),
-  tagOptions: $("#tagOptions")
+  tagOptions: $("#tagOptions"),
+  exportBtn: $("#exportBtn"),
+  wipeBtn: $("#wipeBtn")
 };
+
+function freshState(overrides = {}) {
+  return {
+    ...defaultState,
+    logs: [],
+    recycle: [],
+    rewards: [],
+    tags: {},
+    viewOrders: [],
+    pointsLedger: [],
+    privacySettings: { ...defaultState.privacySettings },
+    ...overrides
+  };
+}
 
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey)) || {};
-    return {
-      ...defaultState,
+    return freshState({
       ...saved,
+      points: Number.isFinite(saved.points) ? saved.points : 0,
+      logs: Array.isArray(saved.logs) ? saved.logs.slice(0, 200) : [],
+      recycle: Array.isArray(saved.recycle) ? saved.recycle : [],
+      rewards: Array.isArray(saved.rewards) ? saved.rewards : [],
+      tags: saved.tags && typeof saved.tags === "object" ? saved.tags : {},
       privacySettings: {
         ...defaultState.privacySettings,
-        ...(saved?.privacySettings || {})
+        ...(saved.privacySettings || {})
       },
-      viewOrders: saved?.viewOrders || [],
-      pointsLedger: saved?.pointsLedger || []
-    };
+      viewOrders: Array.isArray(saved.viewOrders) ? saved.viewOrders : [],
+      pointsLedger: Array.isArray(saved.pointsLedger) ? saved.pointsLedger : []
+    });
   } catch {
-    return { ...defaultState };
+    return freshState();
   }
 }
 
 function saveState() {
+  state.logs = state.logs.slice(0, 200);
+  state.recycle = state.recycle.slice(0, 40);
+  state.pointsLedger = state.pointsLedger.slice(0, 80);
+  state.viewOrders = state.viewOrders.slice(0, 20);
   localStorage.setItem(storageKey, JSON.stringify(state));
+}
+
+function hasReward(id) {
+  return state.rewards.includes(id);
+}
+
+function localDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function localMonthKey(date = new Date()) {
+  return localDateKey(date).slice(0, 7);
+}
+
+function logDateKey(log) {
+  return localDateKey(new Date(log.date));
+}
+
+function countStreak() {
+  const days = new Set(state.logs.map(logDateKey));
+  const cursor = new Date();
+  if (!days.has(localDateKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  let streak = 0;
+  while (days.has(localDateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function applyStageSkins() {
+  els.stage.classList.toggle("has-egg", hasReward("egg"));
+  els.stage.classList.toggle("has-truck", hasReward("truck"));
+  els.stage.classList.toggle("has-shredder", hasReward("shredder"));
+  document.body.classList.toggle("has-horn", hasReward("horn"));
 }
 
 function setMode(mode) {
@@ -160,8 +237,10 @@ function setMode(mode) {
   els.inputTitle.textContent = config.inputTitle;
   els.inputHint.textContent = config.inputHint;
   els.trashInput.placeholder = config.placeholder;
+  els.dumpLabel.textContent = config.dumpLabel;
   els.shredBtn.hidden = mode !== "bomb";
   els.feedback.textContent = mode === "bomb" ? "垃圾桶已就位，等你开倒。" : "写完点倾倒，它会自己消失。";
+  applyStageSkins();
   saveState();
 }
 
@@ -175,9 +254,11 @@ function updateCharCount() {
 
 function updatePoints() {
   els.points.textContent = state.points;
-  const today = new Date().toISOString().slice(0, 10);
-  const todayCount = state.logs.filter((log) => log.date.startsWith(today)).length;
+  const today = localDateKey();
+  const todayCount = state.logs.filter((log) => logDateKey(log) === today).length;
   els.streakText.textContent = todayCount ? `今天已倒 ${todayCount} 次，桶很忙。` : "今天还没开倒";
+  const streak = countStreak();
+  els.streakDays.textContent = streak ? `连续倒了 ${streak} 天，桶开始认人。` : "连续记录待开张";
 }
 
 function cleanText(text) {
@@ -272,14 +353,21 @@ function playBubbleSound() {
 }
 
 function playShredSound() {
-  playNoise({ duration: 0.7, volume: 0.18, filter: 1800, type: "bandpass" });
-  playTone({ type: "sawtooth", frequency: 120, endFrequency: 95, duration: 0.72, volume: 0.07 });
+  const fast = hasReward("shredder");
+  playNoise({ duration: fast ? 0.48 : 0.7, volume: fast ? 0.24 : 0.18, filter: fast ? 2400 : 1800, type: "bandpass" });
+  playTone({ type: "sawtooth", frequency: fast ? 180 : 120, endFrequency: fast ? 70 : 95, duration: fast ? 0.5 : 0.72, volume: 0.07 });
   playTone({ type: "square", frequency: 42, delay: 0.08, duration: 0.38, volume: 0.05 });
+}
+
+function playHornBlip() {
+  playTone({ type: "square", frequency: 420, endFrequency: 760, duration: 0.09, volume: 0.07 });
+  playTone({ type: "triangle", frequency: 880, endFrequency: 1320, delay: 0.04, duration: 0.08, volume: 0.05 });
 }
 
 function updateSoundButton() {
   els.soundBtn.textContent = state.soundEnabled ? "声" : "静";
   els.soundBtn.classList.toggle("is-muted", !state.soundEnabled);
+  els.soundBtn.setAttribute("aria-pressed", String(state.soundEnabled));
   els.soundBtn.title = state.soundEnabled ? "音效已开启" : "音效已关闭";
 }
 
@@ -293,6 +381,16 @@ function toggleSound() {
   } else {
     showToast("已静音，安静倒垃圾。");
   }
+}
+
+function addLedger(type, amount, note) {
+  state.pointsLedger.unshift({
+    id: crypto.randomUUID(),
+    type,
+    amount,
+    note,
+    date: new Date().toISOString()
+  });
 }
 
 function dump(mode, method = "dump") {
@@ -314,13 +412,7 @@ function dump(mode, method = "dump") {
   };
 
   state.points += entry.points;
-  state.pointsLedger.unshift({
-    id: crypto.randomUUID(),
-    type: "earn_dump",
-    amount: entry.points,
-    note: `${modeLabel(mode)}倾倒奖励`,
-    date: entry.date
-  });
+  addLedger("earn_dump", entry.points, `${modeLabel(mode)}倾倒奖励`);
   state.logs.unshift(entry);
   state.lastDump = entry.id;
   lastEntry = entry;
@@ -329,7 +421,7 @@ function dump(mode, method = "dump") {
   if (method === "shred") {
     playShredSound();
     playShred(text);
-    els.feedback.textContent = "已成功销毁今日怒气！";
+    els.feedback.textContent = hasReward("shredder") ? "高速碎纸机已结案，怒气粉碎完毕。" : "已成功销毁今日怒气！";
   } else if (mode === "bomb") {
     playExplosionSound();
     playBlast(text);
@@ -344,6 +436,8 @@ function dump(mode, method = "dump") {
     playBubbles(text);
     els.feedback.textContent = `${randomItem(config.feedback)} 相关话题：${randomItem(topics)}`;
   }
+
+  if (hasReward("truck")) playTruck();
 
   els.trashInput.value = "";
   updateCharCount();
@@ -364,18 +458,39 @@ function playBlast(text) {
     particle.style.setProperty("--r", `${Math.random() * 220 - 110}deg`);
     els.animationLayer.appendChild(particle);
   });
+
+  if (hasReward("egg")) {
+    for (let index = 0; index < 8; index += 1) {
+      const egg = document.createElement("span");
+      egg.className = "egg-splat";
+      egg.textContent = "蛋";
+      const angle = (Math.PI * 2 * index) / 8 + 0.4;
+      egg.style.setProperty("--x", `${Math.cos(angle) * (110 + Math.random() * 70)}px`);
+      egg.style.setProperty("--y", `${Math.sin(angle) * (90 + Math.random() * 80)}px`);
+      egg.style.setProperty("--r", `${Math.random() * 280 - 140}deg`);
+      egg.style.animationDelay = `${index * 40}ms`;
+      els.animationLayer.appendChild(egg);
+    }
+  }
 }
 
 function playShred(text) {
   clearLayer();
-  const strips = Math.min(42, Math.max(14, text.length));
+  const boosted = hasReward("shredder");
+  const strips = Math.min(boosted ? 64 : 42, Math.max(boosted ? 28 : 14, text.length * (boosted ? 2 : 1)));
+  if (boosted) {
+    const mouth = document.createElement("div");
+    mouth.className = "shredder-mouth";
+    mouth.setAttribute("aria-hidden", "true");
+    els.animationLayer.appendChild(mouth);
+  }
   for (let index = 0; index < strips; index += 1) {
     const strip = document.createElement("span");
-    strip.className = "paper-strip";
+    strip.className = boosted ? "paper-strip is-fast" : "paper-strip";
     strip.style.left = `${35 + Math.random() * 30}%`;
     strip.style.setProperty("--x", `${Math.random() * 180 - 90}px`);
     strip.style.setProperty("--r", `${Math.random() * 360}deg`);
-    strip.style.animationDelay = `${Math.random() * 160}ms`;
+    strip.style.animationDelay = `${Math.random() * (boosted ? 90 : 160)}ms`;
     els.animationLayer.appendChild(strip);
   }
 }
@@ -400,6 +515,13 @@ function playBubbles(text) {
     bubble.style.animationDelay = `${index * 90}ms`;
     els.animationLayer.appendChild(bubble);
   });
+}
+
+function playTruck() {
+  const truck = document.createElement("div");
+  truck.className = "trash-truck";
+  truck.innerHTML = "<span>荧</span><strong>垃圾车出车</strong>";
+  els.animationLayer.appendChild(truck);
 }
 
 function clearLayer() {
@@ -467,9 +589,11 @@ function buyReward(id) {
   }
   state.points -= reward.cost;
   state.rewards.push(id);
+  addLedger("spend_reward", -reward.cost, `解锁${reward.name}`);
   saveState();
+  applyStageSkins();
   renderAll();
-  showToast(`已解锁：${reward.name}`);
+  showToast(`已解锁：${reward.name}，现在就会生效。`);
 }
 
 function renderRewards() {
@@ -477,11 +601,11 @@ function renderRewards() {
   rewards.forEach((reward) => {
     const owned = state.rewards.includes(reward.id);
     const item = document.createElement("div");
-    item.className = "reward-item";
-    item.innerHTML = `<div><strong>${reward.name}</strong><span>${reward.desc}</span></div>`;
+    item.className = owned ? "reward-item is-owned" : "reward-item";
+    item.innerHTML = `<div><strong>${escapeHtml(reward.name)}</strong><span>${escapeHtml(reward.desc)}</span></div>`;
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = owned ? "已解锁" : `${reward.cost} 分`;
+    button.textContent = owned ? "使用中" : `${reward.cost} 分`;
     button.disabled = owned || state.points < reward.cost;
     button.addEventListener("click", () => buyReward(reward.id));
     item.appendChild(button);
@@ -587,13 +711,7 @@ function renderPeekCard(order) {
 
 function spendPoints(amount, note) {
   state.points -= amount;
-  state.pointsLedger.unshift({
-    id: crypto.randomUUID(),
-    type: "peek_spend",
-    amount: -amount,
-    note,
-    date: new Date().toISOString()
-  });
+  addLedger("peek_spend", -amount, note);
 }
 
 function peekFriendTrash() {
@@ -623,22 +741,31 @@ function toggleAllowPeek() {
   state.privacySettings.allowSanitizedPeek = els.allowPeekToggle.checked;
   if (state.privacySettings.allowSanitizedPeek && state.logs.length) {
     const latestSanitized = sanitizeOwnEntry(state.logs[0]);
-    state.pointsLedger.unshift({
-      id: crypto.randomUUID(),
-      type: "peek_privacy",
-      amount: 0,
-      note: `已开放脱敏池，例如：${latestSanitized.tag}`,
-      date: new Date().toISOString()
-    });
+    addLedger("peek_privacy", 0, `已开放脱敏池，例如：${latestSanitized.tag}`);
   }
   saveState();
   renderSocial();
   showToast(state.privacySettings.allowSanitizedPeek ? "已开放脱敏垃圾池，原文不出门。" : "已关门，朋友暂时翻不到。");
 }
 
+function renderRecentDumps() {
+  const recent = state.logs.slice(0, 3);
+  if (!recent.length) {
+    els.recentDumps.innerHTML = `<div class="rank-item"><strong>最近还没开倒</strong><span>倒完会在这儿留三条摘要，原文仍只在本机。</span></div>`;
+    return;
+  }
+  els.recentDumps.innerHTML = recent
+    .map((log) => {
+      const preview = log.text.length > 28 ? `${log.text.slice(0, 28)}...` : log.text;
+      const tag = log.tag ? ` · ${log.tag}` : "";
+      return `<div class="rank-item"><strong>${escapeHtml(modeLabel(log.mode))}${escapeHtml(tag)} · ${escapeHtml(formatDate(log.date))}</strong><span>${escapeHtml(preview)}</span></div>`;
+    })
+    .join("");
+}
+
 function renderReport() {
-  const month = new Date().toISOString().slice(0, 7);
-  const monthLogs = state.logs.filter((log) => log.date.startsWith(month));
+  const month = localMonthKey();
+  const monthLogs = state.logs.filter((log) => logDateKey(log).startsWith(month));
   const counts = {
     bomb: monthLogs.filter((log) => log.mode === "bomb").length,
     can: monthLogs.filter((log) => log.mode === "can").length,
@@ -660,13 +787,20 @@ function renderReport() {
     })
     .join("");
 
-  const tagRanks = Object.entries(state.tags).sort((a, b) => b[1] - a[1]);
+  const monthTags = {};
+  monthLogs.forEach((log) => {
+    if (!log.tag) return;
+    monthTags[log.tag] = (monthTags[log.tag] || 0) + 1;
+  });
+  const tagRanks = Object.entries(monthTags).sort((a, b) => b[1] - a[1]);
   els.rank.innerHTML = tagRanks.length
-    ? tagRanks.slice(0, 3).map(([tag, count], index) => `<div class="rank-item"><strong>TOP${index + 1} 气人精：${tag}</strong><span>本月被贴 ${count} 次，建议它自行反省，虽然大概率不会。</span></div>`).join("")
+    ? tagRanks.slice(0, 3).map(([tag, count], index) => `<div class="rank-item"><strong>TOP${index + 1} 气人精：${escapeHtml(tag)}</strong><span>本月被贴 ${count} 次，建议它自行反省，虽然大概率不会。</span></div>`).join("")
     : `<div class="rank-item"><strong>气人排行榜待开张</strong><span>炸完怒气后贴标签，这里就会开始阴阳怪气。</span></div>`;
+  renderRecentDumps();
 }
 
 function renderAll() {
+  applyStageSkins();
   updatePoints();
   renderRewards();
   renderRecycle();
@@ -683,13 +817,54 @@ function formatDate(date) {
   return `${value.getFullYear()}.${value.getMonth() + 1}.${value.getDate()}`;
 }
 
-function showToast(message) {
+function showToast(message, variant = "") {
   document.querySelectorAll(".toast").forEach((toast) => toast.remove());
   const toast = document.createElement("div");
-  toast.className = "toast";
+  toast.className = variant ? `toast is-${variant}` : "toast";
   toast.textContent = message;
   document.body.appendChild(toast);
   window.setTimeout(() => toast.remove(), 2300);
+}
+
+function maybeHonk() {
+  if (!hasReward("horn") || !els.trashInput.value.trim()) return;
+  window.clearTimeout(hornTimer);
+  hornTimer = window.setTimeout(() => {
+    playHornBlip();
+    if (Math.random() < 0.42) showToast(randomItem(hornLines), "horn");
+  }, 480);
+}
+
+function exportData() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    app: "倒点垃圾",
+    state
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `倒点垃圾-${localDateKey()}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+  showToast("本机记录已导出，记得收好。");
+}
+
+function wipeData() {
+  if (!window.confirm("真的清空本机全部记录？积分、回收站、标签和奖励都会没。")) return;
+  const soundEnabled = state.soundEnabled;
+  localStorage.removeItem(storageKey);
+  state = freshState({ soundEnabled });
+  lastEntry = null;
+  els.trashInput.value = "";
+  saveState();
+  setMode(state.mode);
+  updateSoundButton();
+  renderFriends();
+  renderAll();
+  updateCharCount();
+  showToast("已清空，垃圾桶重新上岗。");
 }
 
 document.querySelectorAll(".mode-button").forEach((button) => {
@@ -706,7 +881,27 @@ els.saveBtn.addEventListener("click", saveLastToRecycle);
 els.soundBtn.addEventListener("click", toggleSound);
 els.peekBtn.addEventListener("click", peekFriendTrash);
 els.allowPeekToggle.addEventListener("change", toggleAllowPeek);
-els.trashInput.addEventListener("input", updateCharCount);
+els.exportBtn.addEventListener("click", exportData);
+els.wipeBtn.addEventListener("click", wipeData);
+els.trashInput.addEventListener("input", () => {
+  updateCharCount();
+  maybeHonk();
+});
+els.trashInput.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+    event.preventDefault();
+    dump(state.mode);
+  }
+});
+els.tagDialog.addEventListener("click", (event) => {
+  const rect = els.tagDialog.getBoundingClientRect();
+  const inside =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom;
+  if (!inside) els.tagDialog.close();
+});
 
 setMode(state.mode);
 updateSoundButton();
