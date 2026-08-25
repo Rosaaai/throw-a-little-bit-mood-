@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Dump trash">
+  <rect width="64" height="64" rx="14" fill="#cbff4d"/>
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="#1d1b26" stroke-width="3"/>
+  <text x="32" y="44" text-anchor="middle" font-size="32" font-weight="800" font-family="ui-sans-serif, system-ui, sans-serif" fill="#1d1b26">&#20498;</text>
+</svg>

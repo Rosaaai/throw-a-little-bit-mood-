@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>倒点垃圾</title>
+    <meta name="description" content="把愤怒、委屈和日常吐槽倒掉。爆破、封罐、放飞，积分换破烂，记录只存在本机。" />
+    <meta name="theme-color" content="#cbff4d" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://rosaaai.github.io/throw-a-little-bit-mood-/" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content="倒点垃圾" />
+    <meta property="og:description" content="负能量处理站：炸药包、委屈罐头、碎碎念广场。轻松搞笑的情绪宣泄小站。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rosaaai.github.io/throw-a-little-bit-mood-/" />
+    <meta name="twitter:card" content="summary" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -47,6 +57,11 @@
           <span>倒垃圾积分</span>
           <strong id="points">0</strong>
           <small id="streakText">今天还没开倒</small>
+          <small id="streakDays">连续记录待开张</small>
+          <div class="data-tools">
+            <button type="button" id="exportBtn" title="导出本机记录">导出</button>
+            <button type="button" id="wipeBtn" title="清空本机记录">清空</button>
+          </div>
         </div>
       </aside>
 
@@ -78,12 +93,13 @@
             <textarea id="trashInput" maxlength="700" placeholder="把今天的火气倒这儿，比如：那个甩锅大王又把锅精准投递到我桌上。"></textarea>
 
             <div class="action-row">
-              <button class="primary-action" id="dumpBtn" type="button">
-                <span id="dumpLabel">倾倒</span>
+              <button class="primary-action" id="dumpBtn" type="button" title="Ctrl 或 ⌘ + Enter">
+                <span id="dumpLabel">炸掉它</span>
               </button>
               <button class="secondary-action" id="shredBtn" type="button">碎纸机模式</button>
               <span class="char-count" id="charCount">0/700</span>
             </div>
+            <p class="shortcut-hint">Ctrl / ⌘ + Enter 直接倒掉，奖励解锁后会立刻生效。</p>
           </div>
 
           <div class="stage-panel" aria-live="polite">
@@ -122,7 +138,7 @@
                 <h3>垃圾回收站</h3>
                 <p>快乐黑历史，只有你能看。</p>
               </div>
-              <button class="tool-button" id="saveBtn" type="button" title="收藏刚才这条">收</button>
+              <button class="save-action" id="saveBtn" type="button">收藏这条</button>
             </div>
             <div class="recycle-list" id="recycleList"></div>
           </div>
@@ -137,6 +153,7 @@
             <div class="report-summary" id="reportSummary"></div>
             <div class="bars" id="bars"></div>
             <div class="rank" id="rank"></div>
+            <div class="recent-dumps" id="recentDumps"></div>
           </div>
 
           <div class="section-panel social-panel">
