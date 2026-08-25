@@ -379,6 +379,29 @@ h1 {
   box-shadow: 0 0 0 5px #37d99b20;
 }
 
+.save-action {
+  flex: 0 0 auto;
+  min-height: 40px;
+  border: 1px solid #ffffffc8;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: var(--small-shadow);
+  font-size: 13px;
+  font-weight: 950;
+  transition: transform 130ms ease, box-shadow 130ms ease, background 130ms ease;
+}
+
+.save-action:hover {
+  transform: translateY(-2px);
+}
+
+.save-action.is-hot {
+  box-shadow: 0 0 0 4px #cbff4d80, 0 8px 0 #1d1b26;
+  animation: hotPulse 0.9s ease 0s 3;
+}
+
 .sound-toggle,
 .tool-button {
   flex: 0 0 auto;
@@ -1374,6 +1397,12 @@ textarea:focus {
   }
 }
 
+@keyframes hotPulse {
+  50% {
+    transform: translateY(-2px) scale(1.04);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1592,7 +1621,7 @@ textarea:focus {
                 <h3>垃圾回收站</h3>
                 <p>快乐黑历史，只有你能看。</p>
               </div>
-              <button class="tool-button" id="saveBtn" type="button" title="收藏刚才这条">收</button>
+              <button class="save-action" id="saveBtn" type="button">收藏这条</button>
             </div>
             <div class="recycle-list" id="recycleList"></div>
           </div>
@@ -2085,6 +2114,9 @@ function dump(mode, method = "dump") {
 
   if (hasReward("truck")) playTruck();
 
+  els.saveBtn.classList.add("is-hot");
+  window.setTimeout(() => els.saveBtn.classList.remove("is-hot"), 2600);
+
   els.trashInput.value = "";
   updateCharCount();
   renderAll();
@@ -2262,7 +2294,7 @@ function renderRewards() {
 function renderRecycle() {
   els.recycleList.replaceChildren();
   if (!state.recycle.length) {
-    els.recycleList.innerHTML = `<div class="recycle-item"><strong>回收站空空</strong><span>倒完以后点“收”，经典破防就会存这里。</span></div>`;
+    els.recycleList.innerHTML = `<div class="recycle-item"><strong>回收站空空</strong><span>倒完以后点右上角“收藏这条”，经典破防就会存这里。</span></div>`;
     return;
   }
   state.recycle.slice(0, 5).forEach((item) => {

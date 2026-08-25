@@ -439,6 +439,9 @@ function dump(mode, method = "dump") {
 
   if (hasReward("truck")) playTruck();
 
+  els.saveBtn.classList.add("is-hot");
+  window.setTimeout(() => els.saveBtn.classList.remove("is-hot"), 2600);
+
   els.trashInput.value = "";
   updateCharCount();
   renderAll();
@@ -616,7 +619,7 @@ function renderRewards() {
 function renderRecycle() {
   els.recycleList.replaceChildren();
   if (!state.recycle.length) {
-    els.recycleList.innerHTML = `<div class="recycle-item"><strong>回收站空空</strong><span>倒完以后点“收”，经典破防就会存这里。</span></div>`;
+    els.recycleList.innerHTML = `<div class="recycle-item"><strong>回收站空空</strong><span>倒完以后点右上角“收藏这条”，经典破防就会存这里。</span></div>`;
     return;
   }
   state.recycle.slice(0, 5).forEach((item) => {

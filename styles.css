@@ -362,6 +362,29 @@ h1 {
   box-shadow: 0 0 0 5px #37d99b20;
 }
 
+.save-action {
+  flex: 0 0 auto;
+  min-height: 40px;
+  border: 1px solid #ffffffc8;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: var(--small-shadow);
+  font-size: 13px;
+  font-weight: 950;
+  transition: transform 130ms ease, box-shadow 130ms ease, background 130ms ease;
+}
+
+.save-action:hover {
+  transform: translateY(-2px);
+}
+
+.save-action.is-hot {
+  box-shadow: 0 0 0 4px #cbff4d80, 0 8px 0 #1d1b26;
+  animation: hotPulse 0.9s ease 0s 3;
+}
+
 .sound-toggle,
 .tool-button {
   flex: 0 0 auto;
@@ -1354,6 +1377,12 @@ textarea:focus {
   }
   40% {
     transform: scaleX(1.04) translateY(4px);
+  }
+}
+
+@keyframes hotPulse {
+  50% {
+    transform: translateY(-2px) scale(1.04);
   }
 }
 
